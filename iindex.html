@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XFIREX Syndicate</title>
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+  <!-- Favicon -->
+  <link rel="icon" href="favicon.ico" type="image/x-icon">
+
+  <!-- ===== Embedded CSS ===== -->
+  <style>
+    body { margin:0; padding:0; font-family:'Orbitron', sans-serif; background: radial-gradient(circle at top,#0f0f1f,#000); color:#0ff; }
+    .welcome-screen { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; text-align:center; }
+    .welcome-screen .logo { width:150px; height:150px; margin-bottom:20px; }
+    .welcome-screen .welcome-text { font-size:2.5rem; text-shadow:0 0 20px #0ff,0 0 40px #08f; margin-bottom:40px; }
+    .welcome-screen .enter-btn { font-size:20px; font-weight:bold; padding:14px 40px; color:#000; background:linear-gradient(90deg,#0ff,#0af); border:none; border-radius:50px; cursor:pointer; transition:.3s; box-shadow:0 0 15px #0ff,0 0 30px #08f; margin-bottom:20px; }
+    .welcome-screen .enter-btn:hover { transform:scale(1.1); box-shadow:0 0 25px #0ff,0 0 50px #08f; }
+    .welcome-screen .small-text { font-size:16px; text-shadow:0 0 10px #0ff; }
+    #main-content { padding:30px; display:none; }
+    form { margin-bottom:30px; display:flex; flex-direction:column; gap:10px; }
+    form input, form select, form button { padding:10px; border-radius:10px; border:none; font-family:'Orbitron',sans-serif; font-size:16px; }
+    form input, form select { background:rgba(0,0,0,0.5); color:#0ff; box-shadow:0 0 10px #0ff; }
+    form button { background:linear-gradient(90deg,#0ff,#0af); color:#000; font-weight:bold; cursor:pointer; transition:.3s; box-shadow:0 0 10px #0ff,0 0 20px #08f; }
+    form button:hover { transform:scale(1.05); box-shadow:0 0 20px #0ff,0 0 40px #08f; }
+    .player-card { display:inline-block; width:180px; margin:10px; padding:10px; text-align:center; background:rgba(0,0,0,0.5); border-radius:15px; box-shadow:0 0 15px #0ff; }
+    .player-card img { width:100px; height:100px; border-radius:50%; margin-bottom:10px; }
+    .match-card { padding:10px; margin:10px 0; background:rgba(0,0,0,0.5); border-radius:15px; box-shadow:0 0 15px #0ff; }
+    .page-footer { text-align:center; padding:10px; margin-top:20px; color:#aaa; }
+  </style>
+</head>
+<body>
+
+<!-- Welcome Screen -->
+<div id="welcomeScreen" class="welcome-screen">
+  <img src="4032133690389946.jpeg" alt="XFIREX Logo" class="logo">
+  <h1 class="welcome-text">Welcome to XFIREX Syndicate</h1>
+  <button class="enter-btn" onclick="enterSite()">Enter</button>
+  <div class="small-text">Amaader Squad</div>
+</div>
+
+<!-- Main Content -->
+<div id="main-content">
+  <h2>Player Profiles</h2>
+  <form id="add-player-form">
+    <input type="text" id="playerName" placeholder="Player Name" required>
+    <select id="playerRole" required>
+      <option value="">Select Role</option>
+      <option value="FIRST RUSHER">FIRST RUSHER</option>
+      <option value="SECOND RUSHER">SECOND RUSHER</option>
+      <option value="SNIPER">SNIPER</option>
+      <option value="ASSAULTER">ASSAULTER</option>
+    </select>
+    <input type="file" id="playerPic" accept="image/*">
+    <button type="submit">Add Player</button>
+  </form>
+
+  <h3>All Players</h3>
+  <div id="player-list"></div>
+
+  <h2>Match Scheduler</h2>
+  <form id="schedule-match-form">
+    <input type="text" id="matchTitle" placeholder="Match Title" required>
+    <input type="datetime-local" id="matchTime" required>
+    <button type="submit">Add Match</button>
+  </form>
+
+  <h3>Upcoming Matches</h3>
+  <div id="match-list"></div>
+</div>
+
+<footer class="page-footer">
+  Page created by Himel
+</footer>
+
+<!-- Firebase + JS -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.24.0/firebase-app.js";
+import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/9.24.0/firebase-firestore.js";
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/9.24.0/firebase-storage.js";
+
+// ✅ New Firebase config
+const firebaseConfig = {
+  apiKey: "AIzaSyDsyJ2TRk6TVgfDc6Qk0Sgw8QEizO4QLnc",
+  authDomain: "xfirexsqard.firebaseapp.com",
+  projectId: "xfirexsqard",
+  storageBucket: "xfirexsqard.firebasestorage.app",
+  messagingSenderId: "826077450733",
+  appId: "1:826077450733:web:f17dfae426e5b9f36f57e4"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const storage = getStorage(app);
+
+// Save player
+window.savePlayer = async (name, role, file) => {
+  let photoURL = "";
+  if(file){
+    const path = `players/${Date.now()}_${file.name}`;
+    const sRef = storageRef(storage, path);
+    await uploadBytes(sRef, file);
+    photoURL = await getDownloadURL(sRef);
+  }
+  await addDoc(collection(db,"squad"),{name, role, photoURL, createdAt:serverTimestamp()});
+};
+
+// Listen players
+const squadCol = collection(db,"squad");
+onSnapshot(squadCol,(snapshot)=>{
+  const playerList = document.getElementById('player-list');
+  playerList.innerHTML="";
+  snapshot.docs.forEach(doc=>{
+    const data = doc.data();
+    const id = doc.id; // Firestore document ID
+    const card = document.createElement('div');
+    card.className='player-card';
+    card.innerHTML = data.photoURL ?
+      `<img src="${data.photoURL}" alt="${data.name}">
+       <h4>${data.name}</h4>
+       <p>${data.role}</p>
+       <p>ID: ${id}</p>` :
+      `<h4>${data.name}</h4>
+       <p>${data.role}</p>
+       <p>ID: ${id}</p>`;
+    playerList.appendChild(card);
+  });
+});
+
+// Save match
+window.saveMatch = async (title,time)=>{
+  await addDoc(collection(db,"matches"),{title,time,createdAt:serverTimestamp()});
+};
+
+// Listen matches
+const matchesCol = collection(db,"matches");
+onSnapshot(matchesCol,(snapshot)=>{
+  const matchList = document.getElementById('match-list');
+  matchList.innerHTML="";
+  snapshot.docs.forEach(doc=>{
+    const data = doc.data();
+    const card = document.createElement('div');
+    card.className='match-card';
+    card.innerHTML=`<h4>${data.title}</h4><p>${new Date(data.time).toLocaleString()}</p>`;
+    matchList.appendChild(card);
+  });
+});
+
+// Player form submit
+document.getElementById('add-player-form').addEventListener('submit', async function(e){
+  e.preventDefault();
+  const name = document.getElementById('playerName').value;
+  const role = document.getElementById('playerRole').value;
+  const file = document.getElementById('playerPic').files[0];
+  await savePlayer(name,role,file);
+  this.reset();
+});
+
+// Match form submit
+document.getElementById('schedule-match-form').addEventListener('submit', async function(e){
+  e.preventDefault();
+  const title = document.getElementById('matchTitle').value;
+  const time = document.getElementById('matchTime').value;
+  await saveMatch(title,time);
+  this.reset();
+});
+</script>
+
+<!-- Enter button function -->
+<script>
+  window.enterSite = function() {
+    document.getElementById('welcomeScreen').style.display='none';
+    document.getElementById('main-content').style.display='block';
+  }
+</script>
+
+</body>
+</html>
